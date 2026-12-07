@@ -1,6 +1,10 @@
 cmake_minimum_required(VERSION 3.22)
 
-set(CMAKE_CXX_STANDARD 17)
+if(NOT DEFINED CMAKE_CXX_STANDARD)
+  set(CMAKE_CXX_STANDARD 17)
+endif()
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
 set(CXX_DISABLE_WERROR True) # disable -Werror on Unix for now.
 
 set(PROJECT_NAME eigen-quadprog)
