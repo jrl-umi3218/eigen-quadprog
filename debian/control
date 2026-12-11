@@ -7,9 +7,9 @@ Homepage: http://github.com/jrl-umi3218/eigen-quadprog
 Vcs-Git: git://github.com/jrl-umi3218/eigen-quadprog
 Vcs-Browser: http://github.com/jrl-umi3218/eigen-quadprog
 Build-Depends: debhelper (>= 9),
-               pkg-config,
                cmake,
                doxygen,
+               graphviz,
                gfortran,
                libboost-test-dev,
                libboost-timer-dev,
@@ -19,8 +19,7 @@ Build-Depends: debhelper (>= 9),
 Package: libeigen-quadprog-dev
 Section: libdevel
 Architecture: any
-Depends: pkg-config,
-         libeigen3-dev (>= 3.2),
+Depends: libeigen3-dev (>= 3.2),
          libeigen-quadprog1 (= ${binary:Version}),
          ${misc:Depends}
 Suggests: libeigen-quadprog-doc

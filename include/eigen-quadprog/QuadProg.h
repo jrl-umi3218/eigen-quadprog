@@ -21,7 +21,7 @@
 #include <Eigen/SparseCore>
 
 // eigen-quadprog
-#include "eigen_quadprog_api.h"
+#include <eigen-quadprog/eigen_quadprog_api.h>
 
 namespace Eigen
 {
