@@ -24,6 +24,9 @@
           {
             src = lib.cleanSource ./.;
             buildInputs = (drv-prev.buildInputs or [ ]) ++ [ pkgs-final.jrl-cmakemodules ];
+            nativeBuildInputs = (drv-prev.nativeBuildInputs or [ ]) ++ [ pkgs-final.boost ];
+            cmakeFlags = (drv-prev.cmakeFlags or [ ]) ++ [ (lib.cmakeBool "BUILD_TESTING" true) ];
+            doCheck = true;
           };
         extends = lib.foldl' (acc: std: acc // { "cpp${std}" = mkCppOverlay std; }) { } cppStandards;
       }
