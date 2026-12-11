@@ -18,7 +18,22 @@ include(cmake/get-jrl-cmakemodules.cmake)
 jrl_configure_defaults()
 
 jrl_option(BUILD_TESTING "Build unit tests." ON)
+jrl_option(BUILD_DOCUMENTATION "Whether doxygen documentation should be built"
+           OFF)
+jrl_option(
+  INSTALL_DOCUMENTATION
+  "Generate and install the doxygen documentation"
+  OFF
+  CONDITION
+  BUILD_DOCUMENTATION
+  FALLBACK
+  OFF)
 jrl_option(USE_F2C "Use f2c converted code (usually slower)." OFF)
+set(DOXYGEN_USE_MATHJAX "YES")
+
+if(BUILD_DOCUMENTATION)
+  jrl_find_package(Doxygen REQUIRED COMPONENTS dot)
+endif()
 if(WIN32)
   set(USE_FORTRAN_SUBDIRECTORY_DEFAULT ON)
 else()
@@ -47,6 +62,20 @@ add_subdirectory(src)
 if(BUILD_TESTING)
   enable_testing()
   add_subdirectory(tests)
+endif()
+
+if(BUILD_DOCUMENTATION)
+  set(DOXYGEN_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/share/doc/eigen-quadprog/doxygen)
+  set(DOXYGEN_USE_MDFILE_AS_MAINPAGE "${CMAKE_CURRENT_SOURCE_DIR}/README.md")
+  doxygen_add_docs(doc ${PROJECT_SOURCE_DIR} ALL
+                   COMMENT "Generating API documentation with Doxygen")
+
+  if(INSTALL_DOCUMENTATION)
+    install(
+      DIRECTORY ${CMAKE_BINARY_DIR}/share/doc/eigen-quadprog/doxygen/html
+      DESTINATION share/doc/eigen-quadprog/doxygen
+      COMPONENT doc)
+  endif()
 endif()
 
 jrl_export_package()
