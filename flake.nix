@@ -23,10 +23,27 @@
           { drv-prev, pkgs-final, ... }:
           {
             src = lib.cleanSource ./.;
-            buildInputs = (drv-prev.buildInputs or [ ]) ++ [ pkgs-final.jrl-cmakemodules ];
-            nativeBuildInputs = (drv-prev.nativeBuildInputs or [ ]) ++ [ pkgs-final.boost ];
-            cmakeFlags = (drv-prev.cmakeFlags or [ ]) ++ [ (lib.cmakeBool "BUILD_TESTING" true) ];
+            buildInputs = (drv-prev.buildInputs or [ ]) ++ [ pkgs-final.jrl-cmakemodulesv2 ];
+            nativeBuildInputs =
+              (drv-prev.nativeBuildInputs or [ ])
+              ++ (with pkgs-final; [
+                boost
+                cmake
+                doxygen
+                graphviz
+                jrl-cmakemodulesv2
+              ]);
+            outputs = [
+              "out"
+              "doc"
+            ];
+            cmakeFlags = (drv-prev.cmakeFlags or [ ]) ++ [
+              (lib.cmakeBool "BUILD_TESTING" true)
+              (lib.cmakeBool "BUILD_DOCUMENTATION" true)
+              (lib.cmakeBool "INSTALL_DOCUMENTATION" true)
+            ];
             doCheck = true;
+            dontWrapQtApps = true;
           };
         extends = lib.foldl' (acc: std: acc // { "cpp${std}" = mkCppOverlay std; }) { } cppStandards;
       }

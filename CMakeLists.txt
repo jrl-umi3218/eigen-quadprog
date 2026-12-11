@@ -65,7 +65,8 @@ if(BUILD_TESTING)
 endif()
 
 if(BUILD_DOCUMENTATION)
-  set(DOXYGEN_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/share/doc/eigen-quadprog/doxygen)
+  set(DOXYGEN_OUTPUT_DIRECTORY
+      ${CMAKE_BINARY_DIR}/share/doc/eigen-quadprog/doxygen)
   set(DOXYGEN_USE_MDFILE_AS_MAINPAGE "${CMAKE_CURRENT_SOURCE_DIR}/README.md")
   doxygen_add_docs(doc ${PROJECT_SOURCE_DIR} ALL
                    COMMENT "Generating API documentation with Doxygen")

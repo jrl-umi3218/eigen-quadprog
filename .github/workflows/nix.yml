@@ -24,6 +24,15 @@ jobs:
           extraPullNames: "ros,gepetto"
       - run: nix flake check -L
       - run: nix build -L ".#${{ matrix.extends }}"
+      - name: Build documentation
+        if: matrix.os == 'ubuntu' && matrix.extends == ''
+        run: nix build -L .#eigen-quadprog.doc
+      - name: Deploy documentation
+        if: matrix.os == 'ubuntu' && matrix.extends == '' && github.event_name == 'push'
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: '${{ secrets.GH_PAGES_TOKEN }}'
+          publish_dir: ./result-doc/share/doc/eigen-quadprog/doxygen/html
   check:
     if: always()
     name: check-macos-linux-nix
