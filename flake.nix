@@ -21,6 +21,12 @@
       {
         overrideAttrs.eigen-quadprog =
           { drv-prev, pkgs-final, ... }:
+          let
+            fontconfigFile = pkgs-final.runCommand "eigen-quadprog-fontconfig" { } ''
+              sed 's#/var/cache/fontconfig#/tmp/eigen-quadprog-fontconfig/system#' \
+                ${pkgs-final.fontconfig.out}/etc/fonts/fonts.conf > $out
+            '';
+          in
           {
             src = lib.cleanSource ./.;
             buildInputs = (drv-prev.buildInputs or [ ]) ++ [ pkgs-final.jrl-cmakemodulesv2 ];
@@ -44,6 +50,11 @@
             ];
             doCheck = true;
             dontWrapQtApps = true;
+            env.FONTCONFIG_FILE = fontconfigFile;
+            env.XDG_CACHE_HOME = "/tmp/eigen-quadprog-fontconfig";
+            preBuild = ''
+              mkdir -p "$XDG_CACHE_HOME/fontconfig" "$XDG_CACHE_HOME/system"
+            '';
           };
         extends = lib.foldl' (acc: std: acc // { "cpp${std}" = mkCppOverlay std; }) { } cppStandards;
       }

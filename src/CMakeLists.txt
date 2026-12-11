@@ -5,7 +5,8 @@ elseif(${USE_F2C})
 endif()
 
 set(SOURCES QuadProg.cpp)
-set(HEADERS eigen_quadprog_api.h QuadProg.h)
+set(HEADERS ${PROJECT_SOURCE_DIR}/include/eigen-quadprog/eigen_quadprog_api.h
+            ${PROJECT_SOURCE_DIR}/include/eigen-quadprog/QuadProg.h)
 
 set(QUAD_FORT QuadProg/f/solve.QP.f QuadProg/f/solve.QP.compact.f
               QuadProg/f/util.f)
@@ -24,7 +25,7 @@ endif()
 add_library(${PROJECT_NAME} SHARED ${SOURCES} ${HEADERS})
 target_compile_features(${PROJECT_NAME} PUBLIC cxx_std_17)
 target_include_directories(
-  ${PROJECT_NAME} PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
+  ${PROJECT_NAME} PUBLIC $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/include>
                          $<INSTALL_INTERFACE:include>)
 set_target_properties(
   ${PROJECT_NAME} PROPERTIES SOVERSION ${PROJECT_VERSION_MAJOR}
@@ -91,5 +92,5 @@ if(${USE_F2C})
 endif()
 
 jrl_target_headers(${PROJECT_NAME} PUBLIC HEADERS ${HEADERS} BASE_DIRS
-                   ${CMAKE_CURRENT_SOURCE_DIR})
+                   ${PROJECT_SOURCE_DIR}/include)
 jrl_add_export_component(NAME ${PROJECT_NAME} TARGETS ${PROJECT_NAME})
