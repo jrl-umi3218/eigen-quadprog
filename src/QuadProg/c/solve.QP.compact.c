@@ -125,6 +125,7 @@
     static doublereal sum;
     static integer info;
     static doublereal temp;
+    static doublereal vsmall, tmpa, tmpb;
     static integer iwrm, iwrv, iwsv, iwuv, iwzv;
     static logical t1inf, t2min;
     extern /* Subroutine */ int dpofa_(doublereal *, integer *, integer *, 
@@ -156,6 +157,22 @@
 /* Computing MAX */
 	i__1 = 50, i__2 = (*n + *q) * 5;
 	*maxiter = max(i__1,i__2);
+    }
+
+/*     code gleaned from Powell's ZQPCVX routine to determine a small */
+/*     number  that can be assumed to be an upper bound on the relative */
+/*     precision of the computer arithmetic. */
+
+    vsmall = 1e-60;
+L1:
+    vsmall += vsmall;
+    tmpa = vsmall * .1 + 1.;
+    tmpb = vsmall * .2 + 1.;
+    if (tmpa <= 1.) {
+	goto L1;
+    }
+    if (tmpb <= 1.) {
+	goto L1;
     }
 
 /* store the initial dvec to calculate below the unconstrained minima of */
@@ -284,6 +301,9 @@ L50:
 	    sum += amat[j + i__ * amat_dim1] * sol[iamat[j + 1 + i__ * 
 		    iamat_dim1]];
 /* L61: */
+	}
+	if (abs(sum) < vsmall) {
+	    sum = 0.;
 	}
 	if (i__ > *meq) {
 	    work[l] = sum;
@@ -432,9 +452,7 @@ L100:
 	sum += work[i__] * work[i__];
 /* L110: */
     }
-    temp = 1e3;
-    sum += temp;
-    if (temp == sum) {
+    if (abs(sum) <= vsmall) {
 
 /* No step in pmrimal space such that the new constraint becomes */
 /* feasible. Take step in dual space and drop a constant. */
@@ -622,7 +640,7 @@ L160:
 				;
 /* L191: */
 		    }
-		    bvec[i__] = -bvec[i__];
+		    bvec[nvl] = -bvec[nvl];
 		}
 	    }
 	    goto L700;

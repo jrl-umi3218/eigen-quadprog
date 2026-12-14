@@ -91,13 +91,24 @@ c
      *     r, iwnbv, meq, maxiter
       double precision dmat(fddmat,*), dvec(*),sol(*), bvec(*),
      *     work(*), temp, sum, t1, tt, gc, gs, crval,
-     *     nu, amat(fdamat,*), tol
+     *     nu, amat(fdamat,*), tol, vsmall, tmpa, tmpb
       logical t1inf, t2min
       r = min(n,q)
       l = 2*n + (r*(r+5))/2 + 2*q + 1
       if( maxiter .EQ. 0) then
         maxiter = max(50, 5 * (n + q))
       endif
+c
+c     code gleaned from Powell's ZQPCVX routine to determine a small
+c     number  that can be assumed to be an upper bound on the relative
+c     precision of the computer arithmetic.
+c
+      vsmall = 1.0d-60
+ 1    vsmall = vsmall + vsmall
+      tmpa = 1.0d0 + 0.1d0*vsmall
+      tmpb = 1.0d0 + 0.2d0*vsmall
+      if( tmpa .LE. 1.0d0 ) goto 1
+      if( tmpb .LE. 1.0d0 ) goto 1
 c 
 c store the initial dvec to calculate below the unconstrained minima of
 c the critical value.
@@ -200,6 +211,9 @@ c
          do 61 j = 1,n
             sum = sum + amat(j,i)*sol(j)
  61      continue
+         if ( abs(sum) .LT. vsmall ) then
+            sum = 0.0d0
+         endif
          if (i .GT. meq) then
             work(l) = sum
          else
@@ -308,9 +322,7 @@ c
       do 110 i=iwzv+1,iwzv+n
          sum = sum + work(i)*work(i)
  110  continue
-      temp = 1000.d0
-      sum  = sum+temp
-      if (temp .EQ. sum) then
+      if (abs(sum) .LE. vsmall) then
 c         
 c No step in pmrimal space such that the new constraint becomes
 c feasible. Take step in dual space and drop a constant.
@@ -459,7 +471,7 @@ c
                   do 191 j=1,n
                      amat(j,nvl) = -amat(j,nvl)
  191              continue
-               bvec(i) = -bvec(i)
+               bvec(nvl) = -bvec(nvl)
                endif
             endif
             goto 700
