@@ -91,24 +91,13 @@ c
      *     r, iwnbv, meq, maxiter
       double precision dmat(fddmat,*), dvec(*),sol(*), bvec(*),
      *     work(*), temp, sum, t1, tt, gc, gs, crval,
-     *     nu, amat(fdamat,*), tol, vsmall, tmpa, tmpb
+     *     nu, amat(fdamat,*), tol, dnorm, xnorm
       logical t1inf, t2min
       r = min(n,q)
       l = 2*n + (r*(r+5))/2 + 2*q + 1
       if( maxiter .EQ. 0) then
         maxiter = max(50, 5 * (n + q))
       endif
-c
-c     code gleaned from Powell's ZQPCVX routine to determine a small
-c     number  that can be assumed to be an upper bound on the relative
-c     precision of the computer arithmetic.
-c
-      vsmall = 1.0d-60
- 1    vsmall = vsmall + vsmall
-      tmpa = 1.0d0 + 0.1d0*vsmall
-      tmpb = 1.0d0 + 0.2d0*vsmall
-      if( tmpa .LE. 1.0d0 ) goto 1
-      if( tmpb .LE. 1.0d0 ) goto 1
 c 
 c store the initial dvec to calculate below the unconstrained minima of
 c the critical value.
@@ -204,6 +193,11 @@ c calculate all constraints and check which are still violated
 c for the equality constraints we have to check whether the normal
 c vector has to be negated (as well as bvec in that case)
 c
+      xnorm = 0.d0
+      do 59 i=1,n
+         xnorm = xnorm + sol(i)*sol(i)
+ 59   continue
+      xnorm = sqrt(xnorm)
       l = iwsv
       do 60 i=1,q
          l = l+1
@@ -211,9 +205,12 @@ c
          do 61 j = 1,n
             sum = sum + amat(j,i)*sol(j)
  61      continue
-         if ( abs(sum) .LT. vsmall ) then
-            sum = 0.0d0
-         endif
+c A violation within the rounding error of computing it is no
+c violation: adding such a constraint can only find it dependent on the
+c active ones and report a solved problem infeasible. The bound is the
+c dot product's, (n+1) eps (|b| + |a| |x|), with |a| from work(iwnbv+i).
+         if (abs(sum) .LE. dble(n+1)*epsilon(1.d0)*
+     *       (abs(bvec(i)) + work(iwnbv+i)*xnorm)) sum = 0.d0
          if (i .GT. meq) then
             work(l) = sum
          else
@@ -316,13 +313,20 @@ c
  100     continue
       endif 
 c
-c test if the z vector is equal to zero
+c test if the z vector is equal to zero, that is, if the new constraint
+c is linearly dependent on the active ones: the part of d = J^T n^+
+c outside their span, d(nact+1:n), is rounding noise next to d itself.
+c The test is relative, so that scaling D (a variable weighted 1e7
+c shrinks z by 1e-7) does not change the verdict; an absolute test on
+c |z|^2 reads a constraint on a heavily weighted variable as dependent.
 c
       sum = 0.d0
-      do 110 i=iwzv+1,iwzv+n
-         sum = sum + work(i)*work(i)
+      dnorm = 0.d0
+      do 110 i=1,n
+         dnorm = dnorm + work(i)*work(i)
+         if (i .GT. nact) sum = sum + work(i)*work(i)
  110  continue
-      if (abs(sum) .LE. vsmall) then
+      if (sqrt(sum) .LE. 100.d0*epsilon(1.d0)*sqrt(dnorm)) then
 c         
 c No step in pmrimal space such that the new constraint becomes
 c feasible. Take step in dual space and drop a constant.

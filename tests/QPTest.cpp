@@ -16,6 +16,7 @@
 // includes
 // std
 #include <iostream>
+#include <vector>
 
 // boost
 #define BOOST_TEST_DYN_LINK
@@ -173,4 +174,107 @@ BOOST_AUTO_TEST_CASE(QuadProgSparse)
            SAeq, qp1.Beq, SAineq, qp1.Bineq, true);
 
   BOOST_CHECK_SMALL((qp.result() - qp1.X).norm(), 1e-6);
+}
+
+// Problems with variables weighted 1e7 next to unit weights, as the slack variables of a walking controller's QPs.
+// Their step directions are ~1e-7, which an absolute test on |z|^2 reads as zero: the solver reported feasible
+// problems infeasible or stopped above the optimum. The first three failed with the 1000 + |z|^2 == 1000 test, the
+// last two with quadprog's |z|^2 <= vsmall as well. The reference optima are PIQP's at eps 1e-14.
+struct WeightedQP
+{
+  Eigen::MatrixXd Q, Aineq;
+  Eigen::VectorXd C, Bineq, X;
+  double obj;
+};
+
+std::vector<WeightedQP> weightedQPs()
+{
+  std::vector<WeightedQP> qps(5);
+  // One bound on a heavily weighted variable: was reported infeasible.
+  qps[0].Q = Eigen::MatrixXd::Constant(1, 1, 1e7);
+  qps[0].C = Eigen::VectorXd::Zero(1);
+  qps[0].Aineq = Eigen::MatrixXd::Constant(1, 1, -1.);
+  qps[0].Bineq = Eigen::VectorXd::Constant(1, -1.);
+  qps[0].X = Eigen::VectorXd::Constant(1, 1.);
+  qps[0].obj = 5e6;
+  // Stopped above the optimum (58.49906008 instead of 58.49899040).
+  qps[1].Q = Eigen::Vector2d(1e7, 1.).asDiagonal();
+  qps[1].C = Eigen::Vector2d(0.9, -2.);
+  qps[1].Aineq.resize(5, 2);
+  qps[1].Aineq << -1.3, 0.1, -0.3, 0., -0.9, 0.9, 0.8, 0.1, 1.1, 0.5;
+  qps[1].Bineq.resize(5);
+  qps[1].Bineq << -0.9, 0.4, -1., 0.9, 0.;
+  qps[1].X = Eigen::Vector2d(1.42097599e-05, -8.99981527);
+  qps[1].obj = 58.4989903965625;
+  // At the optimum, the last constraint is violated by rounding only (-4e-16): adding it found it dependent on the
+  // two active ones and reported the problem infeasible.
+  qps[2].Q = Eigen::Vector2d(1., 1e7).asDiagonal();
+  qps[2].C = Eigen::Vector2d(-1.4, 3.);
+  qps[2].Aineq.resize(4, 2);
+  qps[2].Aineq << -0.9, 0.9, 0.1, -0.3, -0.2, 0.4, 0., 0.2;
+  qps[2].Bineq.resize(4);
+  qps[2].Bineq << 1.3, -0.2, -0.7, 1.1;
+  qps[2].X = Eigen::Vector2d(14.5, 5.5);
+  qps[2].obj = 151250101.325;
+  // Two variables weighted 1e7: was reported infeasible with vsmall.
+  qps[3].Q = Eigen::Vector2d(1e7, 1e7).asDiagonal();
+  qps[3].C = Eigen::Vector2d(0.2, 0.9);
+  qps[3].Aineq.resize(4, 2);
+  qps[3].Aineq << 0.6, -0.6, 0.5, -0.3, -0.3, 0.1, -1.5, 1.2;
+  qps[3].Bineq.resize(4);
+  qps[3].Bineq << -0.7, 1., 0.1, 1.5;
+  qps[3].X = Eigen::Vector2d(1. / 12., 1.25);
+  qps[3].obj = 7847223.36388889;
+  // Stopped 22 % above the optimum with vsmall (450951.1 instead of 369822.3).
+  qps[4].Q = Eigen::Vector2d(1e7, 1e7).asDiagonal();
+  qps[4].C = Eigen::Vector2d(1.3, -0.6);
+  qps[4].Aineq.resize(4, 2);
+  qps[4].Aineq << -0.2, -0.7, -0.2, -0.4, -1.1, 0.2, 0.6, -1.4;
+  qps[4].Bineq.resize(4);
+  qps[4].Bineq << 0.8, -0.1, 0.2, -0.4;
+  qps[4].X = Eigen::Vector2d(-1. / 26., 7. / 26.);
+  qps[4].obj = 369822.273668639;
+  return qps;
+}
+
+template<typename Solve>
+void checkWeighted(Solve solve)
+{
+  for(const auto & p : weightedQPs())
+  {
+    Eigen::VectorXd x;
+    BOOST_REQUIRE(solve(p, x));
+    double obj = 0.5 * x.dot(p.Q * x) + p.C.dot(x);
+    BOOST_CHECK_SMALL((obj - p.obj) / p.obj, 1e-10);
+    BOOST_CHECK_SMALL((x - p.X).norm(), 1e-6);
+    BOOST_CHECK((p.Aineq * x - p.Bineq).maxCoeff() < 1e-9);
+  }
+}
+
+BOOST_AUTO_TEST_CASE(QuadProgDenseWeighted)
+{
+  checkWeighted(
+      [](const WeightedQP & p, Eigen::VectorXd & x)
+      {
+        int n = static_cast<int>(p.C.rows()), m = static_cast<int>(p.Bineq.rows());
+        Eigen::QuadProgDense qp(n, 0, m);
+        bool ok = qp.solve(p.Q, p.C, Eigen::MatrixXd(0, n), Eigen::VectorXd(0), p.Aineq, p.Bineq);
+        x = qp.result();
+        return ok;
+      });
+}
+
+BOOST_AUTO_TEST_CASE(QuadProgSparseWeighted)
+{
+  checkWeighted(
+      [](const WeightedQP & p, Eigen::VectorXd & x)
+      {
+        int n = static_cast<int>(p.C.rows()), m = static_cast<int>(p.Bineq.rows());
+        Eigen::QuadProgSparse qp(n, 0, m);
+        Eigen::SparseMatrix<double> Aeq(0, n), Aineq(p.Aineq.sparseView());
+        Aineq.makeCompressed();
+        bool ok = qp.solve(p.Q, p.C, Aeq, Eigen::VectorXd(0), Aineq, p.Bineq);
+        x = qp.result();
+        return ok;
+      });
 }
