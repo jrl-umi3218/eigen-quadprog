@@ -33,6 +33,7 @@ jobs:
         with:
           github_token: '${{ secrets.GH_PAGES_TOKEN }}'
           publish_dir: ./result-doc/share/doc/eigen-quadprog/doxygen/html
+          destination_dir: doxygen/HEAD
   check:
     if: always()
     name: check-macos-linux-nix
