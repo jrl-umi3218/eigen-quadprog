@@ -1,7 +1,0 @@
-<map id="Eigen::QuadProgCommon" name="Eigen::QuadProgCommon">
-<area shape="rect" id="Node000001" title=" " alt="" coords="94,5,281,33"/>
-<area shape="rect" id="Node000002" href="$classEigen_1_1QuadProgDense.html" title=" " alt="" coords="5,81,175,109"/>
-<area shape="poly" id="edge1_Node000001_Node000002" title=" " alt="" coords="161,42,109,83,106,78,156,43"/>
-<area shape="rect" id="Node000003" href="$classEigen_1_1QuadProgSparse.html" title=" " alt="" coords="198,81,371,109"/>
-<area shape="poly" id="edge2_Node000001_Node000003" title=" " alt="" coords="217,40,270,81,265,80,216,45"/>
-</map>
