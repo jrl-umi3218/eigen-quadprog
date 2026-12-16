@@ -11,6 +11,7 @@
 */
 
 #include "f2c.h"
+#include <float.h>
 
 /*  Copyright (C) 1995, 1996, 1997, 1998 */
 /*  Berwin A. Turlach <bturlach@stats.adelaide.edu.au> */
@@ -122,7 +123,7 @@
     static integer i__, j, l, r__, l1;
     static doublereal t1, gc, gs, nu, tt;
     static integer it1, nvl;
-    static doublereal sum;
+    static doublereal sum, dnorm, xnorm;
     static integer info;
     static doublereal temp;
     static integer iwrm, iwrv, iwsv, iwuv, iwzv;
@@ -274,6 +275,13 @@ L50:
 /* for the equality constraints we have to check whether the normal */
 /* vector has to be negated (as well as bvec in that case) */
 
+    xnorm = 0.;
+    i__1 = *n;
+    for (i__ = 1; i__ <= i__1; ++i__) {
+	xnorm += sol[i__] * sol[i__];
+/* L59: */
+    }
+    xnorm = sqrt(xnorm);
     l = iwsv;
     i__1 = *q;
     for (i__ = 1; i__ <= i__1; ++i__) {
@@ -284,6 +292,14 @@ L50:
 	    sum += amat[j + i__ * amat_dim1] * sol[iamat[j + 1 + i__ * 
 		    iamat_dim1]];
 /* L61: */
+	}
+/* A violation within the rounding error of computing it is no */
+/* violation: adding such a constraint can only find it dependent on the */
+/* active ones and report a solved problem infeasible. The bound is the */
+/* dot product's, (n+1) eps (|b| + |a| |x|), with |a| from work[iwnbv+i]. */
+	if (abs(sum) <= (doublereal) (*n + 1) * DBL_EPSILON * (abs(bvec[i__]) +
+		work[iwnbv + i__] * xnorm)) {
+	    sum = 0.;
 	}
 	if (i__ > *meq) {
 	    work[l] = sum;
@@ -424,17 +440,24 @@ L100:
 	}
     }
 
-/* test if the z vector is equal to zero */
+/* test if the z vector is equal to zero, that is, if the new constraint */
+/* is linearly dependent on the active ones: the part of d = J^T n^+ */
+/* outside their span, d(nact+1:n), is rounding noise next to d itself. */
+/* The test is relative, so that scaling D (a variable weighted 1e7 */
+/* shrinks z by 1e-7) does not change the verdict; an absolute test on */
+/* |z|^2 reads a constraint on a heavily weighted variable as dependent. */
 
     sum = 0.;
-    i__1 = iwzv + *n;
-    for (i__ = iwzv + 1; i__ <= i__1; ++i__) {
-	sum += work[i__] * work[i__];
+    dnorm = 0.;
+    i__1 = *n;
+    for (i__ = 1; i__ <= i__1; ++i__) {
+	dnorm += work[i__] * work[i__];
+	if (i__ > *nact) {
+	    sum += work[i__] * work[i__];
+	}
 /* L110: */
     }
-    temp = 1e3;
-    sum += temp;
-    if (temp == sum) {
+    if (sqrt(sum) <= DBL_EPSILON * 100. * sqrt(dnorm)) {
 
 /* No step in pmrimal space such that the new constraint becomes */
 /* feasible. Take step in dual space and drop a constant. */
@@ -622,7 +645,7 @@ L160:
 				;
 /* L191: */
 		    }
-		    bvec[i__] = -bvec[i__];
+		    bvec[nvl] = -bvec[nvl];
 		}
 	    }
 	    goto L700;
