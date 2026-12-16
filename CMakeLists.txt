@@ -4,46 +4,36 @@ if(NOT DEFINED CMAKE_CXX_STANDARD)
   set(CMAKE_CXX_STANDARD 17)
 endif()
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-
-set(CXX_DISABLE_WERROR True) # disable -Werror on Unix for now.
-
-set(PROJECT_NAME eigen-quadprog)
-set(PROJECT_DESCRIPTION "QuadProg QP solver through Eigen3 library.")
-set(PROJECT_URL "https://github.com/jrl-umi3218/eigen-quadprog")
-set(PROJECT_DEBUG_POSTFIX "_d")
-set(PROJECT_VERSION 1.1.5)
-set(PROJECT_USE_CMAKE_EXPORT TRUE)
-
+set(CXX_DISABLE_WERROR True)
 set(DOXYGEN_USE_MATHJAX "YES")
 
-# Check if the submodule cmake have been initialized
-set(JRL_CMAKE_MODULES "${CMAKE_CURRENT_LIST_DIR}/cmake")
-if(EXISTS "${JRL_CMAKE_MODULES}/base.cmake")
-  message(STATUS "JRL cmakemodules found in 'cmake/' git submodule")
-else()
-  find_package(jrl-cmakemodules QUIET CONFIG)
-  if(jrl-cmakemodules_FOUND)
-    get_property(
-      JRL_CMAKE_MODULES
-      TARGET jrl-cmakemodules::jrl-cmakemodules
-      PROPERTY INTERFACE_INCLUDE_DIRECTORIES)
-    message(STATUS "JRL cmakemodules found on system at ${JRL_CMAKE_MODULES}")
-  else()
-    message(STATUS "JRL cmakemodules not found. Let's fetch it.")
-    include(FetchContent)
-    FetchContent_Declare(
-      "jrl-cmakemodules"
-      GIT_REPOSITORY "https://github.com/jrl-umi3218/jrl-cmakemodules.git")
-    FetchContent_MakeAvailable("jrl-cmakemodules")
-    FetchContent_GetProperties("jrl-cmakemodules" SOURCE_DIR JRL_CMAKE_MODULES)
-  endif()
+project(
+  eigen-quadprog
+  VERSION 1.1.5
+  DESCRIPTION "QuadProg QP solver through Eigen3 library."
+  HOMEPAGE_URL "https://github.com/jrl-umi3218/eigen-quadprog"
+  LANGUAGES C CXX)
+
+include(cmake/get-jrl-cmakemodules.cmake)
+jrl_configure_defaults()
+
+jrl_option(BUILD_TESTING "Build unit tests." ON)
+jrl_option(BUILD_DOCUMENTATION "Whether doxygen documentation should be built"
+           OFF)
+jrl_option(
+  INSTALL_DOCUMENTATION
+  "Generate and install the doxygen documentation"
+  OFF
+  CONDITION
+  BUILD_DOCUMENTATION
+  FALLBACK
+  OFF)
+jrl_option(USE_F2C "Use f2c converted code (usually slower)." OFF)
+set(DOXYGEN_USE_MATHJAX "YES")
+
+if(BUILD_DOCUMENTATION)
+  jrl_find_package(Doxygen REQUIRED COMPONENTS dot)
 endif()
-include(${JRL_CMAKE_MODULES}/base.cmake)
-include(${JRL_CMAKE_MODULES}/msvc-specific.cmake)
-
-project(eigen-quadprog C CXX)
-
-option(USE_F2C "Use f2c converted code (usually slower)." OFF)
 if(WIN32)
   set(USE_FORTRAN_SUBDIRECTORY_DEFAULT ON)
 else()
@@ -52,14 +42,8 @@ endif()
 option(USE_FORTRAN_SUBDIRECTORY
        "Use cmake to generate sub project for fortran parts"
        ${USE_FORTRAN_SUBDIRECTORY_DEFAULT})
-option(DISABLE_TESTS "Disable unit tests." OFF)
 
-find_package(Eigen3 QUIET NO_CMAKE_PACKAGE_REGISTRY)
-if(Eigen3_FOUND)
-  add_project_dependency(Eigen3 REQUIRED NO_CMAKE_PACKAGE_REGISTRY)
-else()
-  add_project_dependency(Eigen3 MODULE REQUIRED)
-endif()
+jrl_find_package(Eigen3 REQUIRED EXPECTED_TARGETS Eigen3::Eigen)
 
 if(MSVC)
   if(USE_FORTRAN_SUBDIRECTORY)
@@ -75,6 +59,25 @@ endif(MSVC)
 
 add_subdirectory(src)
 
-if(${BUILD_TESTING})
+if(BUILD_TESTING)
+  enable_testing()
   add_subdirectory(tests)
 endif()
+
+if(BUILD_DOCUMENTATION)
+  set(DOXYGEN_OUTPUT_DIRECTORY
+      ${CMAKE_BINARY_DIR}/share/doc/eigen-quadprog/doxygen)
+  set(DOXYGEN_USE_MDFILE_AS_MAINPAGE "${CMAKE_CURRENT_SOURCE_DIR}/README.md")
+  doxygen_add_docs(doc ${PROJECT_SOURCE_DIR} ALL
+                   COMMENT "Generating API documentation with Doxygen")
+
+  if(INSTALL_DOCUMENTATION)
+    install(
+      DIRECTORY ${CMAKE_BINARY_DIR}/share/doc/eigen-quadprog/doxygen/html
+      DESTINATION share/doc/eigen-quadprog/doxygen
+      COMPONENT doc)
+  endif()
+endif()
+
+jrl_export_package()
+jrl_print_options_summary()
